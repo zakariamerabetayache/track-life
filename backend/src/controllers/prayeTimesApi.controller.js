@@ -51,3 +51,5 @@ async function getPrayerTimes(req, res, next) {
         next(error);
     }
 }
+
+module.exports = { getPrayerTimes };

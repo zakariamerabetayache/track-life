@@ -110,7 +110,7 @@ export function getPrayerTimes() {
 
   })
 
-  return data
+  return { data }
 }
 
 // ── Toggle completion ─────────────────────────────────────────────────────────

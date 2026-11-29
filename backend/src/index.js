@@ -40,6 +40,7 @@ app.use('/api/completions', require('./routes/completions'));
 app.use('/api/week-goals', require('./routes/weekGoals'));
 app.use('/api/reminders', require('./routes/reminders'));
 app.use('/api/daily-insights', require('./routes/dailyInsights'));
+app.use('/api/prayer-times', require('./routes/prayerTimesApi'));
 
 // Health check
 app.get('/api/health', (_req, res) => {

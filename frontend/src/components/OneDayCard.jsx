@@ -437,6 +437,7 @@ export default function OneDayCard() {
   const { sleep_data: insightSleep } = useTodayInsight(day);
   const upsertInsightMutation = useUpsertInsight();
 
+  const prayerTimes = getPrayerTimes();
   const toggleMutation = useToggleCompletion();
   const addGoalMutation = useAddGoal();
   const deleteGoalMutation = useDeleteGoal();
