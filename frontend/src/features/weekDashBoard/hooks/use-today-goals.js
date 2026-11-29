@@ -103,6 +103,16 @@ export function useTodayGoals(day) {
   };
 }
 
+export function getPrayerTimes() {
+  const { data } = useQuery({
+    queryKey: prayerTimesKey,
+    queryFn: () => api.getPrayerTimes(),
+
+  })
+
+  return data
+}
+
 // ── Toggle completion ─────────────────────────────────────────────────────────
 export function useToggleCompletion() {
   const queryClient = useQueryClient();

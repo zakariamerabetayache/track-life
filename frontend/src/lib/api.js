@@ -110,5 +110,5 @@ export const api = {
 
   // prayer times 
 
-  getPrayerTimes: () => fetchAPI(`tprayer-times`)
+  getPrayerTimes: () => fetchAPI(`prayer-times`)
 };
