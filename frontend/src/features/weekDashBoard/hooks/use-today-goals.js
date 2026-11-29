@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 
 // ── Query key ──────────────────────────────────────────────────────────────────
 export const todayGoalsKey = ["today-goals"];
+export const prayerTimesKey = ["prayer-times"];
 
 // ── Prayer period metadata ─────────────────────────────────────────────────────
 export const PRAYER_META = {
@@ -19,6 +20,8 @@ export const PRAYER_ORDER = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 
 // ── Transform raw API response into dashboard-ready shape ─────────────────────
 function transformDayGoals(rawDayGoals = []) {
+
+  const parayerTimes = getPrayerTimes()
   const prayerGoals = rawDayGoals.filter((dg) => dg.prayer_time !== null);
   const habitGoals = rawDayGoals.filter((dg) => dg.goal?.category?.name === "Habits");
 
@@ -27,11 +30,12 @@ function transformDayGoals(rawDayGoals = []) {
     (dg) => dg.goal?.category?.name?.toLowerCase() === "sleep"
   );
   const sleepDayGoalId = sleepDayGoal?.id ?? null;
-
   // Prayer periods — fixed prayer is always first (is_auto: true)
   const prayerPeriods = PRAYER_ORDER.map((key) => {
     const meta = PRAYER_META[key];
     const items = prayerGoals
+    const timing = parayerTimes[PRAYER_META[key]]
+
       .filter((dg) => dg.prayer_time?.toLowerCase() === key)
       .map((dg) => ({
         dayGoalId: dg.id,
@@ -43,7 +47,12 @@ function transformDayGoals(rawDayGoals = []) {
         isFixed: dg.is_auto || dg.goal.is_fixed,  // cannot be deleted
       }));
 
-    return { key, ...meta, items };
+
+
+
+
+
+    return { key, ...meta, items, timing };
   });
 
   // Habits — no prayer time
@@ -103,14 +112,16 @@ export function useTodayGoals(day) {
   };
 }
 
-export function getPrayerTimes() {
+function getPrayerTimes() {
   const { data } = useQuery({
     queryKey: prayerTimesKey,
     queryFn: () => api.getPrayerTimes(),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
 
   })
 
-  return { data }
+  return data?.data?.timings
 }
 
 // ── Toggle completion ─────────────────────────────────────────────────────────
@@ -128,7 +139,7 @@ export function useToggleCompletion() {
     onMutate: async ({ dayGoalId, occurrenceIndex, isCompleted }) => {
       await queryClient.cancelQueries({ queryKey: todayGoalsKey });
       const previous = queryClient.getQueriesData({ queryKey: todayGoalsKey });
-
+      // 
       queryClient.setQueriesData({ queryKey: todayGoalsKey }, (old) => {
         if (!old?.data?.day_goals) return old;
         return {

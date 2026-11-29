@@ -25,7 +25,7 @@ async function getPrayerTimes(req, res, next) {
             city: "Kerkera",
             country: "Algeria",
             method: "19",
-        });
+        }).toString();
 
         const response = await fetch(url);
 
@@ -51,5 +51,6 @@ async function getPrayerTimes(req, res, next) {
         next(error);
     }
 }
+
 
 module.exports = { getPrayerTimes };

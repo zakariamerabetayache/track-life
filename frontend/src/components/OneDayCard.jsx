@@ -14,7 +14,7 @@ import {
   useTodayInsight,
   useUpsertInsight,
 } from "@/features/dailyInsights/hooks/use-daily-insights";
-import { toast } from "sonner";
+
 
 // ── Sleep / Wake time input component ────────────────────────────────────────
 function SleepAnchor({ sleepData, weekId, dayOfWeek, upsertMutation }) {
@@ -437,7 +437,7 @@ export default function OneDayCard() {
   const { sleep_data: insightSleep } = useTodayInsight(day);
   const upsertInsightMutation = useUpsertInsight();
 
-  const prayerTimes = getPrayerTimes();
+
   const toggleMutation = useToggleCompletion();
   const addGoalMutation = useAddGoal();
   const deleteGoalMutation = useDeleteGoal();
