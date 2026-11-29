@@ -110,6 +110,5 @@ export const api = {
 
   // prayer times 
 
-  getCurrentDate: () => fetchAPI(`currentdate`),
-  getPrayertimes: () => fetchAPI(`https://api.aladhan.com/v1/timingsByCity/28-11-2026?city=Kerkera&country=Algeria&method=19`)
+  getPrayerTimes: () => fetchAPI(`tprayer-times`)
 };
