@@ -17,7 +17,7 @@ const dashboardService = {
       return data.data;
     } catch (error) {
       console.error('Failed to fetch bad habits status:', error);
-      return { badHabits: [], badHabits_tusus: [] };
+      return { badHabits: [], badHabits_tusus: [], habits_analytics: [] };
     }
   },
 };

@@ -1,5 +1,5 @@
 const prisma = require('../db/prisma');
-const { getISOWeekInfo, getOrCreateWeek, resolveDayOfWeek } = require('../utils/weekHelpers');
+const { getOrCreateWeek, resolveDayOfWeek, resolveWeekFromQuery } = require('../utils/weekHelpers');
 
 // ── 5 Fixed Prayers Configuration ─────────────────────────────────────────────
 const FIVE_PRAYERS = [
@@ -315,12 +315,161 @@ const update = async (req, res, next) => {
 };
 
 
+function dayGoalToUtcDateStr(weekStartDate, dayOfWeek) {
+  const d = new Date(weekStartDate);
+  d.setUTCDate(d.getUTCDate() + dayOfWeek);
+  return d.toISOString().slice(0, 10);
+}
+
+function addUtcDaysStr(dateStr, deltaDays) {
+  const d = new Date(`${dateStr}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Builds full clean vs. missed analytics for a habit from its DayGoal history. */
+function buildHabitAnalytics(habit, todayStr) {
+  const timesRequired = habit.times_a_day ?? 1;
+  const doneSet = new Set();
+  const trackedSet = new Set();
+
+  for (const dg of habit.day_goals || []) {
+    if (!dg.week?.start_date) continue;
+    const dateStr = dayGoalToUtcDateStr(dg.week.start_date, dg.day_of_week);
+    if (dateStr > todayStr) continue;
+    trackedSet.add(dateStr);
+    if ((dg.completions?.length ?? 0) >= timesRequired) {
+      doneSet.add(dateStr);
+    }
+  }
+
+  const sortedTracked = [...trackedSet].sort();
+  const firstDateStr = sortedTracked[0] ?? todayStr;
+  const yesterdayStr = addUtcDaysStr(todayStr, -1);
+  const todayDone = doneSet.has(todayStr);
+  const todayStatus = todayDone ? 'clean' : 'pending';
+
+  // Finalized calendar days: first tracked day through yesterday (plus today if already logged clean)
+  const timelineEndStr = todayDone ? todayStr : yesterdayStr;
+  const finalizedDays = [];
+  if (firstDateStr <= timelineEndStr) {
+    let cursor = firstDateStr;
+    while (cursor <= timelineEndStr) {
+      finalizedDays.push({
+        date: cursor,
+        type: doneSet.has(cursor) ? 'clean' : 'missed',
+      });
+      cursor = addUtcDaysStr(cursor, 1);
+    }
+  }
+
+  // Group finalized days into alternating clean / missed runs (newest first)
+  const timelineRuns = [];
+  if (finalizedDays.length > 0) {
+    let groupType = finalizedDays[0].type;
+    let groupFrom = finalizedDays[0].date;
+    let groupTo = finalizedDays[0].date;
+    let groupCount = 1;
+
+    for (let i = 1; i < finalizedDays.length; i++) {
+      const item = finalizedDays[i];
+      if (item.type === groupType) {
+        groupTo = item.date;
+        groupCount++;
+      } else {
+        timelineRuns.push({ type: groupType, count: groupCount, date_from: groupFrom, date_to: groupTo });
+        groupType = item.type;
+        groupFrom = item.date;
+        groupTo = item.date;
+        groupCount = 1;
+      }
+    }
+    timelineRuns.push({ type: groupType, count: groupCount, date_from: groupFrom, date_to: groupTo });
+    timelineRuns.reverse();
+  }
+
+  const cleanRuns = timelineRuns.filter((r) => r.type === 'clean');
+  const missedRuns = timelineRuns.filter((r) => r.type === 'missed');
+
+  const bestCleanRun = cleanRuns.reduce(
+    (best, r) => (r.count > best.count ? r : best),
+    { count: 0, date_from: null, date_to: null }
+  );
+  const worstMissedRun = missedRuns.reduce(
+    (worst, r) => (r.count > worst.count ? r : worst),
+    { count: 0, date_from: null, date_to: null }
+  );
+
+  const cleanDays = finalizedDays.filter((d) => d.type === 'clean').length;
+  const missedDays = finalizedDays.filter((d) => d.type === 'missed').length;
+  const totalTrackedDays = finalizedDays.length;
+  const cleanRate = totalTrackedDays > 0 ? Math.round((cleanDays / totalTrackedDays) * 100) : 0;
+  const avgCleanStreak = cleanRuns.length > 0
+    ? Math.round((cleanDays / cleanRuns.length) * 10) / 10
+    : 0;
+
+  const activeRun = timelineRuns[0] ?? {
+    type: 'pending',
+    count: 0,
+    date_from: todayStr,
+    date_to: todayStr,
+  };
+
+  const windowStats = (daysCount) => {
+    const startCutoff = addUtcDaysStr(todayStr, -(daysCount - 1));
+    const slice = finalizedDays.filter((d) => d.date >= startCutoff);
+    const clean = slice.filter((d) => d.type === 'clean').length;
+    const total = slice.length;
+    return {
+      clean,
+      total,
+      rate: total > 0 ? Math.round((clean / total) * 100) : 0,
+    };
+  };
+
+  // Last 14 calendar days ending today (oldest -> newest) for visual strip
+  const recentDays = [];
+  for (let i = 13; i >= 0; i--) {
+    const date = addUtcDaysStr(todayStr, -i);
+    let status = 'untracked';
+    if (date === todayStr) {
+      status = todayDone ? 'clean' : 'pending';
+    } else if (date >= firstDateStr) {
+      status = doneSet.has(date) ? 'clean' : 'missed';
+    }
+    recentDays.push({ date, status });
+  }
+
+  return {
+    id: habit.id,
+    name: habit.title,
+    times_a_day: timesRequired,
+    tracked_since: sortedTracked.length > 0 ? firstDateStr : null,
+    today_status: todayStatus,
+    active_run: activeRun,
+    current_clean_streak: activeRun.type === 'clean' ? activeRun.count : 0,
+    current_missed_streak: activeRun.type === 'missed' ? activeRun.count : 0,
+    best_clean_streak: bestCleanRun.count,
+    best_clean_run: bestCleanRun,
+    worst_missed_streak: worstMissedRun.count,
+    worst_missed_run: worstMissedRun,
+    avg_clean_streak: avgCleanStreak,
+    clean_days: cleanDays,
+    missed_days: missedDays,
+    total_tracked_days: totalTrackedDays,
+    clean_rate: cleanRate,
+    relapse_count: missedRuns.length,
+    last_7_days: windowStats(7),
+    last_30_days: windowStats(30),
+    recent_days: recentDays,
+    timeline_runs: timelineRuns,
+  };
+}
+
 // ── GET /api/day-goals/dashboard/bad-habits ───────────────────────────────────
-// the function behind the dashbord bage in the bad habits suction 
+// Returns per-habit clean vs. missed analytics & legacy streak arrays
 const getBadHubbitsStatus = async (req, res, next) => {
   try {
-    // 1. Fetch all active "Bad Habits" goals, with every DayGoal they appear in,
-    //    the DayGoal's week (for start_date), and the DayGoal's completions.
     const badHabits = await prisma.goal.findMany({
       where: {
         category: { name: 'Habits' },
@@ -329,37 +478,25 @@ const getBadHubbitsStatus = async (req, res, next) => {
       include: {
         day_goals: {
           include: {
-            completions: true, // tells us whether a day was actually "done"
-            week: true,        // gives us start_date to compute a real calendar date
+            completions: true,
+            week: true,
           },
         },
       },
+      orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
     });
 
-    // 2. For each habit compute its streak history from real DB data
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const habits_analytics = badHabits.map((habit) => buildHabitAnalytics(habit, todayStr));
+
     const badHabits_tusus = badHabits.map((habit) => {
-      // Keep only DayGoals that have at least one completion (= the habit was done that day)
-      const completedDayGoals = habit.day_goals.filter(
-        (dg) => dg.completions.length > 0
+      const doneDateSet = new Set(
+        habit.day_goals
+          .filter((dg) => (dg.completions?.length ?? 0) >= (habit.times_a_day ?? 1) && dg.week?.start_date)
+          .map((dg) => dayGoalToUtcDateStr(dg.week.start_date, dg.day_of_week))
       );
-
-      // Convert each completed DayGoal → a "YYYY-MM-DD" calendar date.
-      // week.start_date is always the Sunday of that ISO week (day_of_week = 0).
-      // day_of_week is 0-indexed: 0 = Sunday, 1 = Monday, …, 6 = Saturday.
-      // So:  real date = start_date + day_of_week days
-      const doneDates = completedDayGoals
-        .map((dg) => {
-          const d = new Date(dg.week.start_date);
-          d.setDate(d.getDate() + dg.day_of_week);
-          // Use UTC parts to avoid timezone shifts flipping the date
-          const yyyy = d.getUTCFullYear();
-          const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-          const dd = String(d.getUTCDate()).padStart(2, '0');
-          return `${yyyy}-${mm}-${dd}`;
-        })
-        .sort(); // sort ascending so the grouping algorithm can walk left → right
-
-      const count_list = computeStreaks(doneDates);
+      const count_list = computeStreaks([...doneDateSet].sort());
 
       return {
         name: habit.title,
@@ -367,7 +504,7 @@ const getBadHubbitsStatus = async (req, res, next) => {
       };
     });
 
-    res.json({ success: true, data: { badHabits, badHabits_tusus } });
+    res.json({ success: true, data: { badHabits, badHabits_tusus, habits_analytics } });
   } catch (error) {
     next(error);
   }
@@ -453,10 +590,15 @@ const getToday = async (req, res, next) => {
         message: 'Query parameter "day" must be an integer between 0 and 6.',
       });
     }
-
-    // ── 1. Find or create current week ────────────────────────────────────────
-    const { year, week: weekNumber } = getISOWeekInfo(today);
-    const currentWeek = await getOrCreateWeek(year, weekNumber);
+    // ── 1. Find or create target week ─────────────────────────────────────────
+    const weekTarget = resolveWeekFromQuery(today, req.query);
+    if (!weekTarget) {
+      return res.status(400).json({
+        success: false,
+        message: 'Query parameter "weekOffset" must be an integer.',
+      });
+    }
+    const currentWeek = await getOrCreateWeek(weekTarget.year, weekTarget.week);
 
     if (!currentWeek) {
       return res.json({ success: true, data: { week_id: null, day_of_week: todayDayOfWeek, sleep_data: null, day_goals: [] } });
@@ -587,6 +729,10 @@ const getToday = async (req, res, next) => {
       success: true,
       data: {
         week_id: currentWeek.id,
+        week_number: currentWeek.week_number,
+        year: currentWeek.year,
+        start_date: currentWeek.start_date,
+        end_date: currentWeek.end_date,
         day_of_week: todayDayOfWeek,
         sleep_data: sleepData,
         day_goals: enriched,

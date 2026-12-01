@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useCallback } from "react";
 import Link from "next/link";
-import { Sun, Moon, Target, Plus, X, Check, AlertCircle, RefreshCw, Trash2, Pencil, BookOpen, Lightbulb, Zap, Eye, Smile, Briefcase } from "lucide-react";
+import { Sun, Moon, Target, Clock, Plus, X, Check, AlertCircle, RefreshCw, Trash2, Pencil, BookOpen, Lightbulb, Zap, Eye, Smile, Briefcase } from "lucide-react";
 import {
   useTodayGoals,
   useToggleCompletion,
@@ -312,8 +312,8 @@ function DailyCheckInForm({ insight, insightSleep, weekId, dayOfWeek, savedAt, o
   );
 }
 
-function DailyCheckIn({ weekId, dayOfWeek, day }) {
-  const { insight, sleep_data: insightSleep, isLoading } = useTodayInsight(day);
+function DailyCheckIn({ weekId, dayOfWeek, day, weekOffset }) {
+  const { insight, sleep_data: insightSleep, isLoading } = useTodayInsight(day, weekOffset);
   const [savedAt, setSavedAt] = useState(null);
 
   if (isLoading) {
@@ -324,7 +324,7 @@ function DailyCheckIn({ weekId, dayOfWeek, day }) {
 
   return (
     <DailyCheckInForm
-      key={`${dayOfWeek}-${insight?.id ?? "empty"}`}
+      key={`${weekId ?? "w"}-${dayOfWeek}-${insight?.id ?? "empty"}`}
       insight={insight}
       insightSleep={insightSleep}
       weekId={weekId}
@@ -421,20 +421,22 @@ function AddInput({ onCommit, onCancel, placeholder = "Goal title..." }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function OneDayCard() {
   const [day, setDay] = useState(null);
+  const [weekOffset, setWeekOffset] = useState(0);
   const {
     prayerPeriods,
     habits,
     progress,
     weekId,
+    weekNumber,
+    startDate,
+    endDate,
     dayOfWeek,
     sleepData,
     isLoading,
     error,
     refetch,
-  } = useTodayGoals(day);
-
-  // Daily insight hook for sleep anchor (upsert to daily_insights)
-  const { sleep_data: insightSleep } = useTodayInsight(day);
+  } = useTodayGoals(day, weekOffset);
+  const { sleep_data: insightSleep } = useTodayInsight(day, weekOffset);
   const upsertInsightMutation = useUpsertInsight();
 
 
@@ -446,10 +448,27 @@ export default function OneDayCard() {
 
 
   const displayDate = useMemo(() => {
+    if (startDate) {
+      const d = new Date(startDate);
+      d.setUTCDate(d.getUTCDate() + dayOfWeek);
+      return d.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+    }
     const d = new Date();
-    d.setDate(d.getDate() + (dayOfWeek - d.getDay()));
+    d.setDate(d.getDate() + weekOffset * 7 + (dayOfWeek - d.getDay()));
     return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  }, [dayOfWeek]);
+  }, [startDate, dayOfWeek, weekOffset]);
+
+  const weekRangeLabel = useMemo(() => {
+    if (!startDate || !endDate) return null;
+    const fmt = (iso) => new Date(iso).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+    return `${fmt(startDate)} – ${fmt(endDate)}`;
+  }, [startDate, endDate]);
+
+  const weekBadgeLabel = weekOffset === 0
+    ? "Current Week"
+    : weekOffset === -1
+      ? "Last Week"
+      : `${Math.abs(weekOffset)} Weeks Ago`;
 
   // Circular SVG ring
   const R = 42, C = 2 * Math.PI * R;
@@ -479,6 +498,65 @@ export default function OneDayCard() {
       className="min-h-screen w-full overflow-y-auto flex flex-col p-3 sm:p-5 gap-3 sm:gap-4"
       style={{ background: "#0B0F17", color: "#f1f5f9", fontFamily: "inherit" }}
     >
+
+      {/* ══ COMPACT WEEK SWITCHER HEADER ════════════════════════════════════ */}
+      <div
+        className="rounded-xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0"
+        style={{ background: "#111827", border: "1px solid #1f2937" }}
+      >
+        <button
+          type="button"
+          disabled={isLoading}
+          onClick={() => setWeekOffset((w) => w - 1)}
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border border-gray-700 bg-gray-800/80 text-gray-300 transition-colors hover:bg-gray-700 hover:text-white active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+          title="Previous week"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Prev Week</span>
+        </button>
+
+        <div className="flex items-center gap-2 flex-wrap justify-center">
+          <span className="text-xs font-semibold text-white">
+            {weekNumber ? `Week ${weekNumber}` : "Loading week..."}
+          </span>
+          {weekRangeLabel && (
+            <span className="text-[11px]" style={{ color: "#64748b" }}>
+              {weekRangeLabel}
+            </span>
+          )}
+          <span
+            className="text-[10px] font-semibold rounded-full px-2 py-0.5"
+            style={
+              weekOffset === 0
+                ? { background: "#083344", color: "#22d3ee", border: "1px solid #155e75" }
+                : { background: "#451a03", color: "#fbbf24", border: "1px solid #854d0e" }
+            }
+          >
+            {weekBadgeLabel}
+          </span>
+          {(weekOffset !== 0 || day !== null) && (
+            <button
+              type="button"
+              onClick={() => { setWeekOffset(0); setDay(null); }}
+              className="text-[10px] font-semibold rounded-full px-2 py-0.5 transition-colors hover:brightness-110"
+              style={{ background: "#1e293b", color: "#38bdf8", border: "1px solid #334155" }}
+            >
+              Today
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          disabled={isLoading || weekOffset >= 0}
+          onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border border-gray-700 bg-gray-800/80 text-gray-300 transition-colors hover:bg-gray-700 hover:text-white active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+          title="Next week"
+        >
+          <span className="hidden sm:inline">Next Week</span>
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
 
       {/* ══ HEADER ══════════════════════════════════════════════════════════ */}
       <div
@@ -520,6 +598,7 @@ export default function OneDayCard() {
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
+
 
 
 
@@ -573,6 +652,7 @@ export default function OneDayCard() {
           Quick Anchors
         </p>
         <SleepAnchor
+          key={`${weekId ?? "w"}-${dayOfWeek}`}
           sleepData={activeSleepData}
           weekId={weekId}
           dayOfWeek={dayOfWeek}
@@ -625,12 +705,32 @@ export default function OneDayCard() {
               >
                 {/* Card header */}
                 <div
-                  className="flex items-center justify-between px-3 pt-3 pb-2.5 shrink-0"
+                  className="flex items-center justify-between  px-3 pt-3 pb-2.5 shrink-0 gap"
                   style={{ borderBottom: `1px solid ${period.borderColor}40` }}
                 >
-                  <span className="text-base font-bold" style={{ color: period.titleColor }}>
-                    {period.name}
-                  </span>
+                  <div style={{ width: "50%", display: "flex", justifyContent: "flex-start", gap: 8, alignItems: "center" }}>
+                    <span
+                      className="text-base font-bold whitespace-nowrap"
+                      style={{ color: period.titleColor }}
+                    >
+                      {period.name}
+                    </span>
+
+
+                    <time
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold tabular-nums leading-none whitespace-nowrap"
+                      style={{
+                        background: `${period.borderColor}20`,
+                        border: `1px solid ${period.borderColor}50`,
+                        color: period.titleColor,
+                      }}
+                    >
+                      <Clock className="h-2.5 w-2.5 opacity-70" />
+                      {period.timing ?? "--:--"}
+                    </time>
+
+                  </div>
+
                   <div className="flex items-center gap-1.5">
                     <span
                       className="text-[10px] font-semibold rounded-full px-2.5 py-0.5"
@@ -810,7 +910,7 @@ export default function OneDayCard() {
 
       {/* ══ DAILY CHECK-IN ═══════════════════════════════════════════════════ */}
       <div className="shrink-0">
-        <DailyCheckIn weekId={weekId} dayOfWeek={dayOfWeek} day={day} />
+        <DailyCheckIn weekId={weekId} dayOfWeek={dayOfWeek} day={day} weekOffset={weekOffset} />
       </div>
 
     </div>

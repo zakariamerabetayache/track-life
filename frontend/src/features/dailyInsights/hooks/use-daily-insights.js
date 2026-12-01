@@ -8,18 +8,18 @@ export const todayInsightKey = ["today-insight"];
 export const dailyInsightsKey = ["daily-insights"];
 
 // ── Today's insight ───────────────────────────────────────────────────────────
-export function useTodayInsight(day) {
+export function useTodayInsight(day, weekOffset = 0) {
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...todayInsightKey, day ?? "today"],
-    queryFn:  () => api.getTodayInsight(day),
+    queryKey: [...todayInsightKey, day ?? "today", weekOffset],
+    queryFn: () => api.getTodayInsight(day, weekOffset),
     staleTime: 60_000,
   });
 
   return {
-    weekId:      data?.data?.week_id      ?? null,
-    dayOfWeek:   day ?? data?.data?.day_of_week ?? new Date().getDay(),
-    insight:     data?.data?.insight      ?? null,
-    sleep_data:  data?.data?.sleep_data   ?? null,
+    weekId: data?.data?.week_id ?? null,
+    dayOfWeek: day ?? data?.data?.day_of_week ?? new Date().getDay(),
+    insight: data?.data?.insight ?? null,
+    sleep_data: data?.data?.sleep_data ?? null,
     isLoading,
     error: error?.message ?? null,
     refetch,
@@ -67,7 +67,7 @@ export function useUpsertInsight() {
 export function useDailyInsights(params = {}) {
   return useQuery({
     queryKey: [...dailyInsightsKey, params],
-    queryFn:  () => api.getDailyInsights(params),
+    queryFn: () => api.getDailyInsights(params),
     staleTime: 30_000,
   });
 }

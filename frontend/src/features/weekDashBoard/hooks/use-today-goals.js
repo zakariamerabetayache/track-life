@@ -17,11 +17,10 @@ export const PRAYER_META = {
 };
 
 export const PRAYER_ORDER = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
-
 // ── Transform raw API response into dashboard-ready shape ─────────────────────
-function transformDayGoals(rawDayGoals = []) {
+function transformDayGoals(rawDayGoals = [], parayerTimes) {
 
-  const parayerTimes = getPrayerTimes()
+
   const prayerGoals = rawDayGoals.filter((dg) => dg.prayer_time !== null);
   const habitGoals = rawDayGoals.filter((dg) => dg.goal?.category?.name === "Habits");
 
@@ -34,7 +33,8 @@ function transformDayGoals(rawDayGoals = []) {
   const prayerPeriods = PRAYER_ORDER.map((key) => {
     const meta = PRAYER_META[key];
     const items = prayerGoals
-    const timing = parayerTimes[PRAYER_META[key]]
+
+
 
       .filter((dg) => dg.prayer_time?.toLowerCase() === key)
       .map((dg) => ({
@@ -49,7 +49,7 @@ function transformDayGoals(rawDayGoals = []) {
 
 
 
-
+    const timing = parayerTimes?.[meta.name] ?? null
 
 
     return { key, ...meta, items, timing };
@@ -83,26 +83,36 @@ function transformDayGoals(rawDayGoals = []) {
 
 
 // ── Main hook ─────────────────────────────────────────────────────────────────
-export function useTodayGoals(day) {
+export function useTodayGoals(day, weekOffset = 0) {
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...todayGoalsKey, day ?? "today"],
-    queryFn: () => api.getTodayGoals(day),
+    queryKey: [...todayGoalsKey, day ?? "today", weekOffset],
+    queryFn: () => api.getTodayGoals(day, weekOffset),
     refetchInterval: 60_000,
     staleTime: 30_000,
   });
 
   const rawDayGoals = data?.data?.day_goals ?? [];
   const weekId = data?.data?.week_id ?? null;
+  const weekNumber = data?.data?.week_number ?? null;
+  const year = data?.data?.year ?? null;
+  const startDate = data?.data?.start_date ?? null;
+  const endDate = data?.data?.end_date ?? null;
   const dayOfWeek = day ?? data?.data?.day_of_week ?? new Date().getDay();
   const sleepData = data?.data?.sleep_data ?? null;
 
-  const { prayerPeriods, habits, progress, sleepDayGoalId } = transformDayGoals(rawDayGoals);
+  const parayerTimes = usePrayerTimes()
+
+  const { prayerPeriods, habits, progress, sleepDayGoalId } = transformDayGoals(rawDayGoals, parayerTimes);
 
   return {
     prayerPeriods,
     habits,
     progress,
     weekId,
+    weekNumber,
+    year,
+    startDate,
+    endDate,
     dayOfWeek,
     sleepData,
     sleepDayGoalId,
@@ -112,7 +122,7 @@ export function useTodayGoals(day) {
   };
 }
 
-function getPrayerTimes() {
+function usePrayerTimes() {
   const { data } = useQuery({
     queryKey: prayerTimesKey,
     queryFn: () => api.getPrayerTimes(),

@@ -84,8 +84,13 @@ export const api = {
     fetchAPI(`/categories/${id}`, { method: 'DELETE' }),
 
   // Day Goals
-  getTodayGoals: (day) =>
-    fetchAPI(day !== null && day !== undefined ? `/day-goals/today?day=${day}` : '/day-goals/today'),
+  getTodayGoals: (day, weekOffset = 0) => {
+    const params = new URLSearchParams();
+    if (day !== null && day !== undefined) params.set('day', String(day));
+    if (weekOffset) params.set('weekOffset', String(weekOffset));
+    const q = params.toString();
+    return fetchAPI(`/day-goals/today${q ? `?${q}` : ''}`);
+  },
   addDayGoal: (data) =>
     fetchAPI('/day-goals', { method: 'POST', body: JSON.stringify(data) }),
   removeDayGoal: (id) =>
@@ -98,8 +103,13 @@ export const api = {
     fetchAPI('/completions/toggle', { method: 'POST', body: JSON.stringify(data) }),
 
   // Daily Insights
-  getTodayInsight: (day) =>
-    fetchAPI(day !== null && day !== undefined ? `/daily-insights/today?day=${day}` : '/daily-insights/today'),
+  getTodayInsight: (day, weekOffset = 0) => {
+    const params = new URLSearchParams();
+    if (day !== null && day !== undefined) params.set('day', String(day));
+    if (weekOffset) params.set('weekOffset', String(weekOffset));
+    const q = params.toString();
+    return fetchAPI(`/daily-insights/today${q ? `?${q}` : ''}`);
+  },
   upsertDailyInsight: (data) =>
     fetchAPI('/daily-insights', { method: 'PUT', body: JSON.stringify(data) }),
   getDailyInsights: (params = {}) => {

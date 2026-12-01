@@ -1,7 +1,7 @@
 const prisma = require('../db/prisma');
 const asyncHandler = require('../utils/asyncHandler');
 const { NotFoundError } = require('../utils/errors');
-const { getISOWeekInfo, getOrCreateWeek, resolveDayOfWeek } = require('../utils/weekHelpers');
+const { getOrCreateWeek, resolveDayOfWeek, resolveWeekFromQuery } = require('../utils/weekHelpers');
 
 // ── Time helpers (same logic as dayGoals.controller) ─────────────────────────
 function calcHoursBetween(from, to) {
@@ -61,9 +61,15 @@ async function computeGoalSnapshot(weekId, dayOfWeek) {
 
 // ── GET /api/daily-insights/today ─────────────────────────────────────────────
 const getToday = asyncHandler(async (req, res) => {
-  const today       = new Date();
-  const { year, week: weekNumber } = getISOWeekInfo(today);
-  const currentWeek = await getOrCreateWeek(year, weekNumber);
+  const today      = new Date();
+  const weekTarget = resolveWeekFromQuery(today, req.query);
+  if (!weekTarget) {
+    return res.status(400).json({
+      success: false,
+      message: 'Query parameter "weekOffset" must be an integer.',
+    });
+  }
+  const currentWeek = await getOrCreateWeek(weekTarget.year, weekTarget.week);
   const dayOfWeek   = resolveDayOfWeek(req.query.day, today.getDay()); // 0 = Sunday
 
   if (dayOfWeek === null) {
@@ -93,8 +99,12 @@ const getToday = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
-      week_id:     currentWeek.id,
-      day_of_week: dayOfWeek,
+      week_id:      currentWeek.id,
+      week_number:  currentWeek.week_number,
+      year:         currentWeek.year,
+      start_date:   currentWeek.start_date,
+      end_date:     currentWeek.end_date,
+      day_of_week:  dayOfWeek,
       insight_date: buildInsightDate(currentWeek.start_date, dayOfWeek),
       sleep_data,
       insight: insight ?? null,
