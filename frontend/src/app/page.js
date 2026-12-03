@@ -31,6 +31,29 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+
+  const [authState, setAuthState] = useState("checking");
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  useEffect(() => {
+    const isLoggedIn = localStorage.getItem("isloggedin");
+    setAuthState(isLoggedIn === "00" ? "unlocked" : "locked");
+  }, []);
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+
+    if (password === "00") {
+      localStorage.setItem("isloggedin", "00");
+      setAuthState("unlocked");
+      setPasswordError("");
+    } else {
+      setPasswordError("Incorrect password");
+      setPassword("");
+    }
+  };
+
   const loadCurrentWeek = useCallback(async () => {
     try {
       setLoading(true);
@@ -45,8 +68,14 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    loadCurrentWeek();
-  }, [loadCurrentWeek]);
+    if (authState === "unlocked") {
+      loadCurrentWeek();
+    }
+  }, [authState, loadCurrentWeek]);
+
+  // useEffect(() => {
+  //   loadCurrentWeek();
+  // }, [loadCurrentWeek]);
 
   const handleNavigate = async (direction) => {
     if (!week) return;
@@ -99,6 +128,51 @@ export default function Home() {
 
   // Get today's day index
   const todayIndex = new Date().getDay(); // 0 = Sunday
+
+
+
+
+  if (authState === "checking") {
+    return null;
+  }
+
+  if (authState === "locked") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background px-4">
+        <form
+          onSubmit={handleLogin}
+          className="w-full max-w-sm space-y-4 rounded-2xl border bg-card p-8 shadow-xl"
+        >
+          <h1 className="text-2xl font-bold text-center">
+            Track Life
+          </h1>
+
+          <p className="text-sm text-muted-foreground text-center">
+            Enter your password to continue
+          </p>
+
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter password"
+            autoFocus
+            className="w-full h-12 rounded-lg border bg-background px-4 text-center outline-none focus:ring-2 focus:ring-primary"
+          />
+
+          {passwordError && (
+            <p className="text-sm text-destructive text-center">
+              {passwordError}
+            </p>
+          )}
+
+          <Button type="submit" className="w-full">
+            Unlock
+          </Button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
