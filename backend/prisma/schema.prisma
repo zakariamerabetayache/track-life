@@ -18,6 +18,12 @@ model Category {
   @@map("categories")
 }
 
+enum HabitType {
+  GOOD
+  BAD
+  NEUTRAL
+}
+
 model Goal {
   id          Int       @id @default(autoincrement())
   title       String    @db.VarChar(255)
@@ -27,6 +33,7 @@ model Goal {
   is_active   Boolean   @default(true)
   sort_order  Int       @default(0)
   is_daily    Boolean   @default(true)
+  habit_type  HabitType @default(NEUTRAL)
   created_at  DateTime  @default(now())
   updated_at  DateTime  @updatedAt
   day_goals   DayGoal[]
@@ -36,16 +43,17 @@ model Goal {
 }
 
 model Week {
-  id          Int         @id @default(autoincrement())
-  year        Int
-  week_number Int
-  start_date  DateTime    @db.Date
-  end_date    DateTime    @db.Date
-  created_at  DateTime    @default(now())
-  updated_at  DateTime    @updatedAt
+  id             Int            @id @default(autoincrement())
+  year           Int
+  week_number    Int
+  start_date     DateTime       @db.Date
+  end_date       DateTime       @db.Date
+  created_at     DateTime       @default(now())
+  updated_at     DateTime       @updatedAt
   day_goals      DayGoal[]
   week_goals     Week_Goal[]
   daily_insights DailyInsight[]
+  weekly_summary WeeklySummary?
 
   @@unique([year, week_number])
   @@map("weeks")
@@ -60,6 +68,7 @@ model DayGoal {
   prayer_time String?      @db.VarChar(50)
   time_from   String?      @db.VarChar(8)
   time_to     String?      @db.VarChar(8)
+  notes       String?      @db.Text
   created_at  DateTime     @default(now())
   completions Completion[]
   goal        Goal         @relation(fields: [goal_id], references: [id], onDelete: Cascade)
@@ -87,6 +96,7 @@ model Week_Goal {
   designation String   @db.VarChar(100)
   is_checked  Boolean  @default(false)
   order       Int
+  notes       String?  @db.Text
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
   week        Week     @relation(fields: [week_id], references: [id], onDelete: Cascade)
@@ -139,4 +149,95 @@ model DailyInsight {
   @@unique([week_id, day_of_week])
   @@index([insight_date(sort: Desc)])
   @@map("daily_insights")
+}
+
+model AiDocument {
+  id           Int                        @id @default(autoincrement())
+  source_type  String                     @db.VarChar(50)
+  source_id    Int
+  content      String                     @db.Text
+  content_hash String                     @db.VarChar(64)
+  metadata     Json?
+  embedding    Unsupported("vector(768)")?
+  search_tsv   Unsupported("tsvector")?
+  created_at   DateTime                   @default(now())
+  updated_at   DateTime                   @updatedAt
+
+  @@unique([source_type, source_id])
+  @@index([source_type])
+  @@map("ai_documents")
+}
+
+model AiConversation {
+  id                       Int         @id @default(autoincrement())
+  title                    String      @default("New Conversation") @db.VarChar(255)
+  rolling_summary          String?     @db.Text
+  summary_up_to_message_id Int?
+  is_archived              Boolean     @default(false)
+  last_message_at          DateTime    @default(now())
+  created_at               DateTime    @default(now())
+  updated_at               DateTime    @updatedAt
+  messages                 AiMessage[]
+  traces                   AiTrace[]
+
+  @@index([last_message_at(sort: Desc)])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id                    Int            @id @default(autoincrement())
+  conversation_id       Int
+  role                  String         @db.VarChar(20)
+  content               String         @db.Text
+  tool_calls_json       Json?
+  citations_json        Json?
+  proposed_actions_json Json?
+  created_at            DateTime       @default(now())
+  conversation          AiConversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+
+  @@index([conversation_id, created_at])
+  @@map("ai_messages")
+}
+
+model AiMemoryFact {
+  id                     Int      @id @default(autoincrement())
+  category               String   @db.VarChar(40)
+  fact                   String   @db.Text
+  confidence             Float    @default(0.8)
+  source_conversation_id Int?
+  is_active              Boolean  @default(true)
+  created_at             DateTime @default(now())
+  updated_at             DateTime @updatedAt
+
+  @@index([is_active, category])
+  @@map("ai_memory_facts")
+}
+
+model WeeklySummary {
+  id           Int      @id @default(autoincrement())
+  week_id      Int      @unique
+  stats_json   Json
+  summary_text String   @db.Text
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+  week         Week     @relation(fields: [week_id], references: [id], onDelete: Cascade)
+
+  @@map("weekly_summaries")
+}
+
+model AiTrace {
+  id                Int             @id @default(autoincrement())
+  conversation_id   Int?
+  model             String          @db.VarChar(100)
+  prompt_tokens     Int?
+  completion_tokens Int?
+  latency_ms        Int
+  tools_used        Json?
+  status            String          @db.VarChar(30)
+  error_message     String?         @db.Text
+  created_at        DateTime        @default(now())
+  conversation      AiConversation? @relation(fields: [conversation_id], references: [id], onDelete: SetNull)
+
+  @@index([created_at(sort: Desc)])
+  @@map("ai_traces")
 }

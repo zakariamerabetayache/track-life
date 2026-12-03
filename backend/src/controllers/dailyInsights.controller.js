@@ -2,6 +2,7 @@ const prisma = require('../db/prisma');
 const asyncHandler = require('../utils/asyncHandler');
 const { NotFoundError } = require('../utils/errors');
 const { getOrCreateWeek, resolveDayOfWeek, resolveWeekFromQuery } = require('../utils/weekHelpers');
+const { syncDailyInsightAsync, deleteAiDocumentAsync } = require('../services/ai/rag.service');
 
 // ── Time helpers (same logic as dayGoals.controller) ─────────────────────────
 function calcHoursBetween(from, to) {
@@ -157,6 +158,8 @@ const upsert = asyncHandler(async (req, res) => {
     };
   }
 
+  syncDailyInsightAsync(insight.id);
+
   res.json({ success: true, data: { ...insight, sleep_data } });
 });
 
@@ -219,6 +222,7 @@ const remove = asyncHandler(async (req, res) => {
   if (!existing) throw new NotFoundError(`Daily insight ${id} not found.`);
 
   await prisma.dailyInsight.delete({ where: { id } });
+  deleteAiDocumentAsync('daily_insight', id);
   res.json({ success: true, message: 'Daily insight deleted.' });
 });
 

@@ -1,4 +1,5 @@
 const prisma = require('../db/prisma');
+const { syncWeekGoalAsync, deleteAiDocumentAsync } = require('../services/ai/rag.service');
 
 // ── GET /api/week-goals ─────────────────────────────────────────────────────────────
 const getAll = async (req, res, next) => {
@@ -33,6 +34,8 @@ const create = async (req, res, next) => {
             data: { week_id, designation, order },
         });
 
+        syncWeekGoalAsync(weekGoal.id);
+
         res.status(201).json({ success: true, data: weekGoal });
     } catch (error) {
         next(error);
@@ -47,6 +50,8 @@ const remove = async (req, res, next) => {
         await prisma.week_Goal.delete({
             where: { id },
         });
+
+        deleteAiDocumentAsync('week_goal', id);
 
         res.json({ success: true, message: "Week goal deleted successfully." });
     } catch (error) {
@@ -63,6 +68,8 @@ const update = async (req, res, next) => {
             where: { id },
             data: req.body,
         });
+
+        syncWeekGoalAsync(weekGoal.id);
 
         res.json({ success: true, data: weekGoal });
     } catch (error) {

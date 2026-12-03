@@ -1,6 +1,7 @@
 const prisma = require('../db/prisma');
 const asyncHandler = require('../utils/asyncHandler');
 const { NotFoundError } = require('../utils/errors');
+const { syncReminderAsync, deleteAiDocumentAsync } = require('../services/ai/rag.service');
 
 // ── GET /api/reminders ─────────────────────────────────────────────────────────
 // Server-side pagination, search, filter, and sort.
@@ -82,6 +83,8 @@ const create = asyncHandler(async (req, res) => {
     },
   });
 
+  syncReminderAsync(reminder.id);
+
   res.status(201).json({
     success: true,
     data: reminder,
@@ -107,6 +110,8 @@ const update = asyncHandler(async (req, res) => {
     data,
   });
 
+  syncReminderAsync(updatedReminder.id);
+
   res.status(200).json({
     success: true,
     data: updatedReminder,
@@ -129,6 +134,8 @@ const remove = asyncHandler(async (req, res) => {
   await prisma.reminders.delete({
     where: { id },
   });
+
+  deleteAiDocumentAsync('reminder', id);
 
   res.status(200).json({
     success: true,
@@ -159,6 +166,8 @@ const toggleStatus = asyncHandler(async (req, res) => {
     where: { id },
     data: { is_active: nextStatus },
   });
+
+  syncReminderAsync(updatedReminder.id);
 
   res.status(200).json({
     success: true,

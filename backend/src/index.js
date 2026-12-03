@@ -23,6 +23,7 @@ app.use(cors({
   credentials: true,
 }));
 
+app.use('/api/ai', express.json({ limit: '100kb' }));
 app.use(express.json({ limit: '10kb' })); // prevent oversized payloads
 
 // Request logger
@@ -41,6 +42,7 @@ app.use('/api/week-goals', require('./routes/weekGoals'));
 app.use('/api/reminders', require('./routes/reminders'));
 app.use('/api/daily-insights', require('./routes/dailyInsights'));
 app.use('/api/prayer-times', require('./routes/prayerTimesApi'));
+app.use('/api/ai', require('./routes/ai'));
 
 // Health check
 app.get('/api/health', (_req, res) => {
