@@ -584,6 +584,8 @@ const getToday = async (req, res, next) => {
     const realTodayDayOfWeek = today.getDay(); // 0 = Sunday … 6 = Saturday
     const todayDayOfWeek = resolveDayOfWeek(req.query.day, realTodayDayOfWeek);
 
+
+
     if (todayDayOfWeek === null) {
       return res.status(400).json({
         success: false,

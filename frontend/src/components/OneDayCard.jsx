@@ -507,7 +507,7 @@ export default function OneDayCard() {
         <button
           type="button"
           disabled={isLoading}
-          onClick={() => setWeekOffset((w) => w - 1)}
+          onClick={() => { setWeekOffset((w) => w - 1); setDay(6) }}
           className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border border-gray-700 bg-gray-800/80 text-gray-300 transition-colors hover:bg-gray-700 hover:text-white active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
           title="Previous week"
         >
@@ -549,7 +549,7 @@ export default function OneDayCard() {
         <button
           type="button"
           disabled={isLoading || weekOffset >= 0}
-          onClick={() => setWeekOffset((w) => Math.min(0, w + 1))}
+          onClick={() => { setWeekOffset((w) => Math.min(0, w + 1)); setDay(0) }}
           className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border border-gray-700 bg-gray-800/80 text-gray-300 transition-colors hover:bg-gray-700 hover:text-white active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
           title="Next week"
         >
