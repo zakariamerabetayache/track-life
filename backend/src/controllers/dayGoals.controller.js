@@ -610,7 +610,11 @@ const getToday = async (req, res, next) => {
     await ensureFivePrayersForToday(currentWeek.id, todayDayOfWeek);
 
     // 2 . part 2 set the habits in the habits component
-    await setTheNewDayHabits(currentWeek.id, todayDayOfWeek)
+    if (weekTarget.offset === 0 &&
+      todayDayOfWeek === realTodayDayOfWeek) {
+      await setTheNewDayHabits(currentWeek.id, todayDayOfWeek)
+
+    }
 
     // ── 3. Fetch today's day goals ────────────────────────────────────────────
     const todayGoals = await prisma.dayGoal.findMany({

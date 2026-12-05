@@ -176,19 +176,29 @@ function resolveDayOfWeek(dayParam, fallbackDay) {
 /** Resolves week { year, week, offset } from query params (`weekOffset` integer, or legacy `isLastWeeek === 'true'`). Returns null if invalid. */
 function resolveWeekFromQuery(baseDate, query = {}) {
   let offset = 0;
-  if (query.weekOffset !== undefined && query.weekOffset !== '' && query.weekOffset !== 'null') {
+
+  if (
+    query.weekOffset !== undefined &&
+    query.weekOffset !== null &&
+    query.weekOffset !== "" &&
+    query.weekOffset !== "null"
+  ) {
     const parsed = Number(query.weekOffset);
+
     if (!Number.isInteger(parsed) || parsed < -260 || parsed > 52) {
       return null;
     }
+
     offset = parsed;
-  } else if (query.isLastWeeek === 'true') {
+  } else if (query.isLastWeek === "true") {
     offset = -1;
   }
 
   const targetDate = new Date(baseDate);
   targetDate.setDate(targetDate.getDate() + offset * 7);
+
   const { year, week } = getISOWeekInfo(targetDate);
+
   return { year, week, offset };
 }
 
