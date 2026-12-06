@@ -189,9 +189,8 @@ function resolveWeekFromQuery(baseDate, query = {}) {
       return null;
     }
 
+
     offset = parsed;
-  } else if (query.isLastWeek === "true") {
-    offset = -1;
   }
 
   const targetDate = new Date(baseDate);
