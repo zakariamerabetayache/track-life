@@ -96,8 +96,8 @@ export default function WeekGoals({ weekId }) {
     }
 
     return (
-        <div className="rounded-xl border bg-card text-card-foreground shadow mb-8 overflow-hidden">
-            <div className="p-6 flex items-center justify-between border-b bg-muted/20">
+        <div className="rounded-xl border bg-card text-card-foreground shadow mb-1 overflow-hidden">
+            <div className="p-3 flex items-center justify-between border-b bg-muted/10">
                 <div>
                     <h2 className="text-xl font-semibold tracking-tight">Focus of the Week</h2>
                     <p className="text-sm text-muted-foreground mt-1">Set broad goals to evaluate at the end of the week.</p>
@@ -113,11 +113,11 @@ export default function WeekGoals({ weekId }) {
                 </Button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-3 space-y-2">
                 {addGoalState && (
-                    <div className="bg-muted/30 p-4 rounded-lg border space-y-4 mb-6">
-                        <div className="flex items-start gap-4">
-                            <div className="flex-1 space-y-2">
+                    <div className="bg-muted/20 p-1 rounded-lg border space-y-1 mb-2">
+                        <div className="flex items-start gap-2">
+                            <div className="flex-1 space-y-1">
                                 <Input
                                     value={formData.designation}
                                     onChange={e => setFormData({ ...formData, designation: e.target.value })}
@@ -137,7 +137,7 @@ export default function WeekGoals({ weekId }) {
                             </div>
                         </div>
                         <Button onClick={addWeekGoals} className="w-full">
-                            <Check className="h-4 w-4 mr-2" />
+                            <Check className="h-3 w-3 mr-2" />
                             Save Weekly Goal
                         </Button>
                     </div>
@@ -146,8 +146,8 @@ export default function WeekGoals({ weekId }) {
                 {weekGoals.length === 0 && !addGoalState ? (
                     <div className="text-center py-8 text-muted-foreground">
                         <p>No goals set for this week yet.</p>
-                        <Button 
-                            variant="link" 
+                        <Button
+                            variant="link"
                             onClick={() => setAddGoalState(true)}
                             className="mt-2 text-primary"
                         >
@@ -157,40 +157,38 @@ export default function WeekGoals({ weekId }) {
                 ) : (
                     <div className="space-y-2">
                         {weekGoals.map(item => (
-                            <div 
-                                key={item.id} 
-                                className={`flex items-center justify-between p-4 rounded-lg border transition-all ${
-                                    item.is_checked 
-                                        ? "bg-muted/30 border-muted" 
-                                        : "bg-background hover:border-primary/30"
-                                }`}
+                            <div
+                                key={item.id}
+                                className={`flex items-center justify-between p-2 rounded-lg border transition-all ${item.is_checked
+                                    ? "bg-muted/30 border-muted"
+                                    : "bg-background hover:border-primary/30"
+                                    }`}
                             >
-                                <div className="flex items-center gap-3">
-                                    <Checkbox 
+                                <div className="flex items-center gap-2">
+                                    <Checkbox
                                         id={`week-goal-${item.id}`}
                                         checked={item.is_checked}
                                         onCheckedChange={() => toggleCheck(item)}
                                         className="h-5 w-5 rounded-md"
                                     />
-                                    <label 
+                                    <label
                                         htmlFor={`week-goal-${item.id}`}
-                                        className={`font-medium cursor-pointer transition-colors ${
-                                            item.is_checked 
-                                                ? "text-muted-foreground line-through" 
-                                                : "text-foreground"
-                                        }`}
+                                        className={`font-medium cursor-pointer transition-colors ${item.is_checked
+                                            ? "text-muted-foreground line-through"
+                                            : "text-foreground"
+                                            }`}
                                     >
                                         {item.designation}
                                     </label>
                                 </div>
-                                
-                                <Button 
-                                    variant="ghost" 
+
+                                <Button
+                                    variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                    className="h-4 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                                     onClick={() => removeWeekGoal(item.id)}
                                 >
-                                    <Trash2 className="h-4 w-4" />
+                                    <Trash2 className="h-2 w-4" />
                                 </Button>
                             </div>
                         ))}
